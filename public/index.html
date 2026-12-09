@@ -233,17 +233,21 @@
       }
 
       btn.disabled = true;
-      btn.textContent = selectedFiles.length > 0 ? 'Uploading privately...' : 'Generating code...';
+      btn.textContent = selectedFiles.length > 0 ? 'Uploading privately... 0%' : 'Generating code...';
 
       try {
         let payload = { ttl_minutes: selectedTTL, burn_after_read: burn };
 
         if (selectedFiles.length > 0) {
           const uploaded = [];
-          for (const file of selectedFiles) {
+          for (let i = 0; i < selectedFiles.length; i++) {
+            const file = selectedFiles[i];
             const blob = await upload(file.name, file, {
               access: 'private',
               handleUploadUrl: '/api/upload',
+              onUploadProgress: ({ percentage }) => {
+                btn.textContent = `Uploading privately (${i + 1}/${selectedFiles.length})... ${Math.round(percentage)}%`;
+              },
             });
             uploaded.push({ url: blob.url, name: file.name, size: file.size });
           }
