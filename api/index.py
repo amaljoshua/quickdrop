@@ -1,6 +1,7 @@
 import os
 import json
 import secrets
+from urllib.parse import parse_qs
 from datetime import datetime, timedelta, timezone
 import psycopg2
 from psycopg2.extras import RealDictCursor
@@ -14,6 +15,21 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC_DIR = os.path.join(BASE_DIR, "public")
 
 app = Flask(__name__, static_folder=PUBLIC_DIR, static_url_path="")
+
+
+class VercelPathMiddleware:
+    """Restores the /api/<route> path when Vercel rewrites requests to /api/index.py."""
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        qs = parse_qs(environ.get("QUERY_STRING", ""))
+        if "route" in qs and qs["route"]:
+            environ["PATH_INFO"] = "/api/" + qs["route"][0].lstrip("/")
+        return self.wsgi_app(environ, start_response)
+
+
+app.wsgi_app = VercelPathMiddleware(app.wsgi_app)
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 BLOB_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN")
