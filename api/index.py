@@ -33,10 +33,39 @@ app.wsgi_app = VercelPathMiddleware(app.wsgi_app)
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 BLOB_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN")
+_db_initialized = False
 
 
 def get_db():
     return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+
+
+def init_db(conn):
+    """Automatically creates the database tables if they do not exist yet."""
+    global _db_initialized
+    if _db_initialized:
+        return
+    with conn.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS drops (
+                code CHAR(6) PRIMARY KEY,
+                drop_type VARCHAR(10) NOT NULL CHECK (drop_type IN ('text', 'file')),
+                text_content TEXT,
+                files_json JSONB,
+                burn_after_read BOOLEAN NOT NULL DEFAULT TRUE,
+                expires_at TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS idx_drops_expires_at ON drops (expires_at);
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                ip_address VARCHAR(64) PRIMARY KEY,
+                failed_attempts INT NOT NULL DEFAULT 0,
+                blocked_until TIMESTAMPTZ,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+        """)
+    conn.commit()
+    _db_initialized = True
 
 
 def get_client_ip():
@@ -100,9 +129,11 @@ def add_security_headers(response):
     response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
     return response
 
+
 @app.errorhandler(Exception)
 def handle_exception(e):
     return jsonify({"error": str(e)}), 500
+
 
 @app.route("/")
 def serve_index():
@@ -145,6 +176,7 @@ def create_drop():
 
     conn = get_db()
     try:
+        init_db(conn)
         lazy_cleanup(conn)
         code = generate_unique_code(conn)
         with conn.cursor() as cur:
@@ -173,6 +205,7 @@ def retrieve_drop(code):
     ip = get_client_ip()
     conn = get_db()
     try:
+        init_db(conn)
         lazy_cleanup(conn)
 
         with conn.cursor() as cur:
@@ -198,7 +231,6 @@ def retrieve_drop(code):
             drop = cur.fetchone()
 
             if not drop:
-                # Record failed attempt
                 attempts = (rl["failed_attempts"] if rl else 0) + 1
                 blocked_until = now + timedelta(minutes=15) if attempts >= 5 else None
                 cur.execute(
@@ -258,6 +290,7 @@ def download_file(code, file_index):
 
     conn = get_db()
     try:
+        init_db(conn)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT * FROM drops WHERE code = %s AND expires_at > NOW();",
