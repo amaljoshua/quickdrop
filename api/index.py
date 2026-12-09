@@ -84,6 +84,9 @@ def add_security_headers(response):
     response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
     return response
 
+@app.errorhandler(Exception)
+def handle_exception(e):
+    return jsonify({"error": str(e)}), 500
 
 @app.route("/")
 def serve_index():

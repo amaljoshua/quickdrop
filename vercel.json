@@ -9,7 +9,6 @@
   ],
   "rewrites": [
     { "source": "/api/upload", "destination": "/api/upload.js" },
-    { "source": "/api/(.*)", "destination": "/api/index.py" },
-    { "source": "/(.*)", "destination": "/public/$1" }
+    { "source": "/api/(.*)", "destination": "/api/index.py" }
   ]
 }
