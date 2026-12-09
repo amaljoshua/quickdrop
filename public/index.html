@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>QuickDrop — 6-Digit Transfer</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .container {
+      width: 100%; max-width: 480px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 20px; padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.4rem; text-align: center; }
+    .subtitle { margin: 0 0 20px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--bg); padding: 6px; border-radius: 12px; margin-bottom: 20px;
+    }
+    .tab {
+      border: none; background: transparent; color: var(--muted);
+      padding: 10px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: white; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    textarea {
+      width: 100%; min-height: 110px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      font-size: 1rem; resize: vertical; margin-bottom: 12px;
+    }
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 12px; padding: 22px;
+      text-align: center; cursor: pointer; background: rgba(15, 23, 42, 0.5);
+      transition: border-color 0.2s; margin-bottom: 14px;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(59, 130, 246, 0.1); }
+    .file-list { font-size: 0.85rem; color: var(--muted); margin-bottom: 14px; }
+    .controls {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 16px; font-size: 0.9rem;
+    }
+    .ttl-group { display: flex; gap: 6px; }
+    .ttl-btn {
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+    }
+    .ttl-btn.active { border-color: var(--accent); color: white; background: rgba(59, 130, 246, 0.2); }
+    .toggle-label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      background: var(--accent); color: white; font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: var(--bg); border: 1px solid var(--border); margin-top: 10px; }
+
+    /* Code Output */
+    .code-card {
+      text-align: center; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px; margin-top: 10px;
+    }
+    .big-code {
+      font-size: 2.8rem; font-weight: 800; letter-spacing: 8px;
+      color: var(--accent); margin: 10px 0; font-variant-numeric: tabular-nums;
+    }
+    .timer { color: var(--muted); font-size: 0.9rem; margin-bottom: 14px; }
+
+    /* 6-box Receive Input */
+    .otp-boxes {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 16px 0;
+    }
+    .otp-boxes input {
+      width: 100%; height: 56px; text-align: center; font-size: 1.6rem; font-weight: 700;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .otp-boxes input:focus { outline: none; border-color: var(--accent); }
+    .result-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-top: 16px; word-break: break-word;
+    }
+    .file-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .file-item:last-child { border-bottom: none; }
+    .error { color: var(--danger); font-size: 0.9rem; margin-top: 10px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>QuickDrop</h1>
+    <p class="subtitle">Private 6-digit transfer between phone &amp; desktop</p>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('send')">Send</button>
+      <button class="tab" onclick="switchTab('receive')">Receive</button>
+    </div>
+
+    <!-- SEND PANEL -->
+    <div id="send-panel" class="panel active">
+      <div id="send-form">
+        <textarea id="text-input" placeholder="Paste a link or type a text snippet..."></textarea>
+
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+          <div><strong>Tap to choose files</strong> or drag &amp; drop here</div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">Up to 150 MB • Stored privately</div>
+          <input type="file" id="file-input" multiple hidden />
+        </div>
+        <div class="file-list" id="file-list"></div>
+
+        <div class="controls">
+          <div class="ttl-group">
+            <button type="button" class="ttl-btn active" data-ttl="10">10m</button>
+            <button type="button" class="ttl-btn" data-ttl="60">1h</button>
+            <button type="button" class="ttl-btn" data-ttl="1440">24h</button>
+          </div>
+          <label class="toggle-label">
+            <input type="checkbox" id="burn-toggle" checked />
+            Burn after read
+          </label>
+        </div>
+
+        <button class="btn" id="send-btn" onclick="handleSend()">Generate 6-Digit Code</button>
+        <div class="error" id="send-error"></div>
+      </div>
+
+      <div id="send-result" style="display:none;">
+        <div class="code-card">
+          <div style="color:var(--muted); font-size:0.9rem;">Enter this code on your other device</div>
+          <div class="big-code" id="generated-code">000000</div>
+          <div class="timer" id="countdown">Expires in 10:00</div>
+          <button class="btn" onclick="copyText(document.getElementById('generated-code').innerText, this)">Copy Code</button>
+          <button class="btn btn-secondary" onclick="resetSend()">Send Another</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECEIVE PANEL -->
+    <div id="receive-panel" class="panel">
+      <div style="text-align:center; color:var(--muted); font-size:0.9rem;">Enter or paste the 6-digit pairing code</div>
+      <div class="otp-boxes" id="otp-boxes">
+        <input type="text" inputmode="numeric" maxlength="1" />
+        <input type="text" inputmode="numeric" maxlength="1" />
+        <input type="text" inputmode="numeric" maxlength="1" />
+        <input type="text" inputmode="numeric" maxlength="1" />
+        <input type="text" inputmode="numeric" maxlength="1" />
+        <input type="text" inputmode="numeric" maxlength="1" />
+      </div>
+      <button class="btn" id="receive-btn" onclick="handleReceive()">Retrieve</button>
+      <div class="error" id="receive-error"></div>
+      <div id="receive-output"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { upload } from 'https://esm.sh/@vercel/blob@1.1.1/client';
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    let selectedTTL = 10;
+    let selectedFiles = [];
+    let countdownInterval = null;
+
+    // Expiry toggles
+    document.querySelectorAll('.ttl-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ttl-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedTTL = parseInt(btn.dataset.ttl, 10);
+      });
+    });
+
+    // File selection & Drag-and-Drop
+    const fileInput = document.getElementById('file-input');
+    const dropzone = document.getElementById('dropzone');
+    const fileListEl = document.getElementById('file-list');
+
+    function updateFiles(files) {
+      selectedFiles = Array.from(files);
+      if (selectedFiles.length > 0) {
+        document.getElementById('text-input').value = '';
+        fileListEl.innerHTML = selectedFiles
+          .map(f => `📎 ${f.name} (${(f.size / 1024 / 1024).toFixed(2)} MB)`)
+          .join('<br>');
+      } else {
+        fileListEl.innerHTML = '';
+      }
+    }
+
+    fileInput.addEventListener('change', (e) => updateFiles(e.target.files));
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) updateFiles(e.dataTransfer.files);
+    });
+
+    // Send Flow
+    window.handleSend = async () => {
+      const errEl = document.getElementById('send-error');
+      const btn = document.getElementById('send-btn');
+      const textVal = document.getElementById('text-input').value.trim();
+      const burn = document.getElementById('burn-toggle').checked;
+      errEl.textContent = '';
+
+      if (!textVal && selectedFiles.length === 0) {
+        errEl.textContent = 'Please enter text/URL or select at least one file.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = selectedFiles.length > 0 ? 'Uploading privately...' : 'Generating code...';
+
+      try {
+        let payload = { ttl_minutes: selectedTTL, burn_after_read: burn };
+
+        if (selectedFiles.length > 0) {
+          const uploaded = [];
+          for (const file of selectedFiles) {
+            const blob = await upload(file.name, file, {
+              access: 'private',
+              handleUploadUrl: '/api/upload',
+            });
+            uploaded.push({ url: blob.url, name: file.name, size: file.size });
+          }
+          payload.type = 'file';
+          payload.files = uploaded;
+        } else {
+          payload.type = 'text';
+          payload.text = textVal;
+        }
+
+        const res = await fetch('/api/drops', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to create drop');
+
+        document.getElementById('send-form').style.display = 'none';
+        document.getElementById('send-result').style.display = 'block';
+        document.getElementById('generated-code').textContent = data.code;
+        startCountdown(new Date(data.expires_at));
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Generate 6-Digit Code';
+      }
+    };
+
+    function startCountdown(expiresAt) {
+      clearInterval(countdownInterval);
+      const timerEl = document.getElementById('countdown');
+      const tick = () => {
+        const diff = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+        const mins = String(Math.floor(diff / 60)).padStart(2, '0');
+        const secs = String(diff % 60).padStart(2, '0');
+        timerEl.textContent = diff > 0 ? `Expires in ${mins}:${secs}` : 'Expired';
+        if (diff === 0) clearInterval(countdownInterval);
+      };
+      tick();
+      countdownInterval = setInterval(tick, 1000);
+    }
+
+    window.resetSend = () => {
+      clearInterval(countdownInterval);
+      selectedFiles = [];
+      fileInput.value = '';
+      fileListEl.innerHTML = '';
+      document.getElementById('text-input').value = '';
+      document.getElementById('send-result').style.display = 'none';
+      document.getElementById('send-form').style.display = 'block';
+    };
+
+    // 6-box OTP Input UX (Auto-advance, Backspace, Full Paste)
+    const inputs = Array.from(document.querySelectorAll('#otp-boxes input'));
+    inputs.forEach((inp, idx) => {
+      inp.addEventListener('input', (e) => {
+        const val = e.target.value.replace(/\D/g, '');
+        inp.value = val.slice(0, 1);
+        if (val && idx < 5) inputs[idx + 1].focus();
+        if (inputs.every(i => i.value.length === 1)) window.handleReceive();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !inp.value && idx > 0) inputs[idx - 1].focus();
+      });
+      inp.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const pasted = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+        pasted.split('').forEach((ch, i) => { if (inputs[i]) inputs[i].value = ch; });
+        if (pasted.length === 6) window.handleReceive();
+      });
+    });
+
+    // Receive Flow
+    window.handleReceive = async () => {
+      const code = inputs.map(i => i.value).join('');
+      const errEl = document.getElementById('receive-error');
+      const outEl = document.getElementById('receive-output');
+      errEl.textContent = '';
+      outEl.innerHTML = '';
+
+      if (code.length !== 6) {
+        errEl.textContent = 'Please enter all 6 digits.';
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/drops/${code}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Retrieval failed');
+
+        if (data.type === 'text') {
+          const isUrl = /^https?:\/\/\S+$/i.test(data.text);
+          outEl.innerHTML = `
+            <div class="result-box">
+              <div style="margin-bottom:12px; white-space:pre-wrap;">${escapeHtml(data.text)}</div>
+              <button class="btn" onclick="copyText(${JSON.stringify(data.text)}, this)">One-Tap Copy</button>
+              ${isUrl ? `<a href="${escapeHtml(data.text)}" target="_blank" rel="noopener" style="display:block; text-align:center; margin-top:10px; color:var(--accent);">Open Link ↗</a>` : ''}
+              ${data.burn_after_read ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:10px; text-align:center;">🔥 Burned from server</div>` : ''}
+            </div>`;
+        } else {
+          const items = data.files.map((f, i) => `
+            <div class="file-item">
+              <div>
+                <div><strong>${escapeHtml(f.name)}</strong></div>
+                <div style="font-size:0.8rem; color:var(--muted);">${(f.size / 1024 / 1024).toFixed(2)} MB</div>
+              </div>
+              <a class="btn" style="width:auto; padding:8px 14px; text-decoration:none;" href="/api/drops/${code}/download/${i}">Download</a>
+            </div>
+          `).join('');
+          outEl.innerHTML = `
+            <div class="result-box">
+              ${items}
+              ${data.burn_after_read ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:10px; text-align:center;">🔥 File will auto-delete immediately upon download</div>` : ''}
+            </div>`;
+        }
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    };
+
+    window.switchTab = (tab) => {
+      document.querySelectorAll('.tab').forEach((t, i) => {
+        t.classList.toggle('active', (tab === 'send' && i === 0) || (tab === 'receive' && i === 1));
+      });
+      document.getElementById('send-panel').classList.toggle('active', tab === 'send');
+      document.getElementById('receive-panel').classList.toggle('active', tab === 'receive');
+      if (tab === 'receive') inputs[0].focus();
+    };
+
+    window.copyText = (txt, btn) => {
+      navigator.clipboard.writeText(txt);
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    };
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
