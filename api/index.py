@@ -41,7 +41,7 @@ def get_db():
 
 
 def init_db(conn):
-    """Automatically creates the database tables if they do not exist yet."""
+    """Automatically creates the database tables individually for Neon pooler compatibility."""
     global _db_initialized
     if _db_initialized:
         return
@@ -56,7 +56,11 @@ def init_db(conn):
                 expires_at TIMESTAMPTZ NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
+        """)
+        cur.execute("""
             CREATE INDEX IF NOT EXISTS idx_drops_expires_at ON drops (expires_at);
+        """)
+        cur.execute("""
             CREATE TABLE IF NOT EXISTS rate_limits (
                 ip_address VARCHAR(64) PRIMARY KEY,
                 failed_attempts INT NOT NULL DEFAULT 0,
